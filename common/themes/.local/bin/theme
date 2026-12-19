@@ -10,7 +10,7 @@ which the configs read from:
 
     colors.json    quickshell (watched, reloads by itself)
     colors.rasi    rofi
-    colors.css     GTK-style @define-color
+    colors.css     GTK-style @define-color; also livewall (reloaded with SIGUSR1)
     kitty.conf     kitty (reloaded with SIGUSR1)
     hypr.lua       hyprland (reloaded with hyprctl reload)
     hyprlock.conf  hyprlock ($name / $nameAlpha variables)
@@ -35,7 +35,9 @@ Every theme (catppuccin, rose-pine) has a dark and a light palette.
 picks another theme with rofi and keeps the current mode.
 
 Wallpaper: ~/.config/backgrounds/<theme>-<dark|light>.*, else <theme>.*, else
-background.*; `theme wallpaper` sets it (Hyprland runs that at startup).
+background.*; `theme wallpaper` sets it (Hyprland runs that at startup when its
+`wallpaper` variable is "picture"). With "animated", livewall draws the
+background instead and only takes the colours.
 
 VS Code can only load color themes from extensions, so the script keeps a tiny
 local one in ~/.vscode-oss/extensions/local.desktop-theme-1.0.0/ with two themes,
@@ -730,6 +732,7 @@ def apply(flavor, p):
     run("gsettings", "set", "org.gnome.desktop.interface", "gtk-theme",
         gtk_theme_name(flavor) if gtk(flavor, p) else fallback)
     run("pkill", "-USR1", "-x", "kitty")
+    run("pkill", "-USR1", "-x", "livewall")
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         run("hyprctl", "reload")
 

@@ -1,4 +1,7 @@
+aseprite
+aseprite-debug
 awww-git
+blockbench-bin
 cisco-secure-client
 ds9-bin
 openxcom-extended

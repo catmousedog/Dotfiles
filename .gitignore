@@ -9,6 +9,9 @@ secrets.*
 # Wallpapers (large binaries)
 common/backgrounds/.config/backgrounds/*
 
+# livewall build output
+/tools/livewall/build/
+
 # Theme preview scratch output
 __pycache__/
 

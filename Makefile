@@ -16,9 +16,9 @@ STOW := stow --no-folding --target=$(HOME) --ignore='__pycache__'
 # Symlinks into this repo are relative, e.g. ../../Dotfiles/common/kitty/...
 REPO := $(notdir $(CURDIR))
 
-.PHONY: install link unlink prune git-filters system theme pkglist pkgdiff check
+.PHONY: install link unlink prune git-filters system theme livewall pkglist pkgdiff check
 
-install: link theme
+install: link theme livewall
 
 check:
 	@test -n "$(HOST)" || { echo "No host set: echo <name> > .host  (one of: $(notdir $(wildcard hosts/*)))"; exit 1; }
@@ -60,6 +60,10 @@ system:
 # Generate the theme files and apply the current (or default) theme
 theme:
 	common/themes/.local/bin/theme init
+
+# Build the animated wallpaper and install it to ~/.local/bin (tools/livewall)
+livewall:
+	$(MAKE) -C tools/livewall install
 
 # Snapshot explicitly installed packages for this host
 pkglist: check

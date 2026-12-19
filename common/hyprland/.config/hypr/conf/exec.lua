@@ -16,9 +16,14 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dunst")
     hl.exec_cmd("wl-paste --watch cliphist store")
     hl.exec_cmd("~/.config/hypr/scripts/watrix-init.fish")
-    hl.exec_cmd("awww-daemon")
-    -- wait for the daemon socket instead of guessing with a fixed sleep
-    hl.exec_cmd("sh -c 'until awww query >/dev/null 2>&1; do sleep 0.05; done; ~/.local/bin/theme wallpaper'")
+    -- vars.wallpaper is read here, at start, so host.lua (loaded last) can change it
+    if vars.wallpaper == "picture" then
+        hl.exec_cmd("awww-daemon")
+        -- wait for the daemon socket instead of guessing with a fixed sleep
+        hl.exec_cmd("sh -c 'until awww query >/dev/null 2>&1; do sleep 0.05; done; ~/.local/bin/theme wallpaper'")
+    else
+        hl.exec_cmd("~/.local/bin/livewall")
+    end
 end)
 
 -- Runs on every config (re)load: a reload drops the workspace rules watrix

@@ -17,7 +17,7 @@ if streamOutput and streamMode then
         scale = 1,
     })
 else
-    -- ultrawide screen; HDR is toggled with SUPER+SHIFT+P, see conf/display.lua
+    -- ultrawide screen; HDR is toggled with SUPER+P, see conf/display.lua
     local display = require("conf.display")
     display.screen({
         output = "DP-2",
@@ -27,6 +27,8 @@ else
         position = "0x0",
         scale = 1,
         bitdepth = 10,
+        sdr_min_luminance = 0.0, -- stops 0.2-nit gray black floor on OLED
+        sdr_max_luminance = 220,   -- raises SDR white brightness in HDR (80-4
     })
     display.apply()
 end
@@ -43,3 +45,9 @@ hl.config({
         sensitivity = -0.8,
     },
 })
+
+-- 16:9 game zone + OBS strip on the ultrawide, SUPER+SHIFT+R
+local ok, err = pcall(require, "recording")
+if not ok then
+    hl.notification.create({ text = "hypr: failed to load recording.lua: " .. tostring(err), duration = 10000 })
+end

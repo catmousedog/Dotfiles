@@ -15,6 +15,9 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
+    // gone, reserved space included, on the recording workspace
+    visible: !RecordingService.hidesBar(modelData)
+
     implicitHeight: ConfigService.get("common.bar.size") * fontMetrics.height
     implicitWidth: screen.width - 2 * HyprlandService.gapsOut
 

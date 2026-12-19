@@ -2,6 +2,14 @@
 local vars = require("conf.variables")
 local mainMod = vars.mainMod
 
+-- Other modules can handle some binds first, e.g. the desktop's recording mode
+-- (recording.lua). A hook returns true when it took care of the key.
+local hooks = {
+    fullscreen = nil, -- fun(): boolean
+    move = nil, -- fun(dir: string): boolean
+    focus = nil, -- fun(dir: string): boolean
+}
+
 -- Hyprland
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- Toggle floating; a window that becomes floating takes half the monitor, centered
@@ -18,7 +26,12 @@ hl.bind(mainMod .. " + V", function()
     end
 end)
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
-hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
+hl.bind(mainMod .. " + F", function()
+    if hooks.fullscreen and hooks.fullscreen() then
+        return
+    end
+    hl.dispatch(hl.dsp.window.fullscreen({ action = "toggle" }))
+end)
 
 -- Apps
 hl.bind(mainMod .. " + return", hl.dsp.exec_cmd(vars.terminal))
@@ -39,7 +52,7 @@ hl.bind("PRINT", hl.dsp.global("quickshell:screenshot"))
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("~/.local/bin/theme toggle"))
 hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("~/.local/bin/theme menu"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("~/.local/bin/display menu"))
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("~/.local/bin/display settings"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("~/.local/bin/display toggle")) -- mirror <-> extend
 
 -- Notifications
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("dunstctl close"))
@@ -52,10 +65,14 @@ hl.bind(mainMod .. " + Tab", function()
 end)
 
 -- Move focus
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    hl.bind(mainMod .. " + " .. dir, function()
+        if hooks.focus and hooks.focus(dir) then
+            return
+        end
+        hl.dispatch(hl.dsp.focus({ direction = dir }))
+    end)
+end
 
 -- Resize active window (repeats while held)
 hl.bind("ALT + " .. mainMod .. " + right", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
@@ -68,7 +85,7 @@ hl.bind("ALT + " .. mainMod .. " + down", hl.dsp.window.resize({ x = 0, y = 50, 
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     hl.bind("SHIFT + " .. mainMod .. " + " .. dir, function()
         local window = hl.get_active_window()
-        if not window then
+        if not window or (hooks.move and hooks.move(dir)) then
             return
         end
         local fs = window.fullscreen or 0
@@ -140,3 +157,5 @@ hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl --player=spotify_player,spot
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl --player=spotify_player,spotify,%any play-pause"), { locked = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl --player=spotify_player,spotify,%any play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl --player=spotify_player,spotify,%any previous"), { locked = true })
+
+return { hooks = hooks }

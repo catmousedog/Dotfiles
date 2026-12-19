@@ -7,7 +7,7 @@
 -- The chosen modes live in ~/.local/state/display/modes ("<output> <mode>" lines).
 -- `display set` writes that file and calls apply() through `hyprctl eval`.
 --
--- Per-screen settings (`display settings`, SUPER+SHIFT+P) live next to it in
+-- Per-screen settings (same menu, SUPER+P) live next to it in
 -- ~/.local/state/display/settings ("<output> <key> <value>" lines), on top of
 -- the host.lua spec. Only `hdr on|off` for now.
 

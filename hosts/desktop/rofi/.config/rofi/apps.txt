@@ -13,6 +13,8 @@ sunshine-toggle
 com.discordapp.Discord
 spotify-launcher
 com.spotify.Client
+org.kde.kdenlive
+com.obsproject.Studio
 aseprite
 vintagestory
 org.prismlauncher.PrismLauncher

@@ -11,6 +11,7 @@ code-oss icon=visual-studio-code
 steam
 com.moonlight_stream.Moonlight
 com.discordapp.Discord
+zulip-desktop
 spotify-launcher
 at.vintagestory.VintageStory
 org.prismlauncher.PrismLauncher

@@ -64,6 +64,7 @@
 	"git.blame.editorDecoration.enabled": false,
 	"git.blame.statusBarItem.enabled": true,
 	"git.openRepositoryInParentFolders": "never",
+	"git.repositoryScanMaxDepth": 2,
 	// ========== Language-Specific ========== //
 	// Python
 	"python.terminal.executeInFileDir": true,
@@ -114,5 +115,6 @@
 			"path": "/usr/bin/qmake"
 		}
 	],
+	"qt-core.showWelcomePageOnActivation": false,
 	// ========== Newly Added ========== // 
 }

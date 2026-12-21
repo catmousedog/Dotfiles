@@ -183,7 +183,7 @@ static void current_palette(Pal out, double t) {
 /* ------------------------------------------------------------------ shaders */
 
 #define GLSL_HEAD \
-    "#version 300 es\nprecision highp float;\n" \
+    "#version 300 es\nprecision highp float;precision highp int;\n" \
     "uniform vec2 uRes;uniform float uT,uS,uK;uniform vec3 uA,uB,uC,uLine;uniform vec2 uSeed;out vec4 o;\n" \
     "float dith(){return (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}\n"
 

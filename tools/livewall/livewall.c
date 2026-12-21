@@ -221,14 +221,17 @@ static const char *CONTOUR_FS =
 
 // Drifting Voronoi cells with thin borders (iq's exact border distance); about 1 in 10 tinted.
 static const char *VORONOI_FS =
-    "vec2 h2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}\n"
+    // Integer cell hash (pcg2d): a float sin() hash of cell+seed rounds differently on some GPUs
+    // (Intel) depending on how the sum is evaluated, giving seams along one row and column.
+    "vec2 h2(ivec2 c){uvec2 v=uvec2(c)*1664525u+1013904223u;v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;\n"
+    " v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;return vec2(v>>8u)*(1./16777216.);}\n"
     "void main(){\n"
     " vec2 x=gl_FragCoord.xy/uRes.y*4./uS;float t=uT*.15;\n"
-    " vec2 n=floor(x),f=fract(x),mg=vec2(0),mr=vec2(0);float md=8.;\n"
-    " for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j);vec2 q=h2(n+g+uSeed);q=.5+.36*sin(t*(.6+.6*q.yx)+6.2831*q);vec2 r=g+q-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}\n"
+    " vec2 f=fract(x),mg=vec2(0),mr=vec2(0);ivec2 n=ivec2(floor(x))+ivec2(uSeed*1000.);float md=8.;\n"
+    " for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j);vec2 q=h2(n+ivec2(i,j));q=.5+.36*sin(t*(.6+.6*q.yx)+6.2831*q);vec2 r=g+q-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}\n"
     " md=8.;\n"
-    " for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j);vec2 q=h2(n+g+uSeed);q=.5+.36*sin(t*(.6+.6*q.yx)+6.2831*q);vec2 r=g+q-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}\n"
-    " vec2 h=h2(n+mg+uSeed);float px=fwidth(x.x);\n"
+    " for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j);vec2 q=h2(n+ivec2(g));q=.5+.36*sin(t*(.6+.6*q.yx)+6.2831*q);vec2 r=g+q-f;if(dot(mr-r,mr-r)>1e-5)md=min(md,dot(.5*(mr+r),normalize(r-mr)));}\n"
+    " vec2 h=h2(n+ivec2(mg));float px=fwidth(x.x);\n"
     " vec3 fill=mix(uA,uB,h.x);\n"
     " fill=mix(fill,uC,step(.9,h.y)*uK);\n"
     " fill*=1.-.12*smoothstep(.0,.6,length(mr));\n"

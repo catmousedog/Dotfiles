@@ -5,6 +5,7 @@ blockbench-bin
 cisco-secure-client
 ds9-bin
 openxcom-extended
+protontricks-git
 tex-fmt
 ttf-ms-fonts
 yay

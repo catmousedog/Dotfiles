@@ -278,12 +278,12 @@ end
 hl.layout.register("recording", {
     recalculate = arrange,
     -- hl.dsp.layout("refresh") after changing the zones by hand
+    -- Others are for dwindle (SUPER + J), false would show an error for those.
     layout_msg = function(ctx, msg)
         if msg == "refresh" then
             arrange(ctx)
-            return true
         end
-        return false
+        return true
     end,
 })
 

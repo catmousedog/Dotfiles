@@ -8,6 +8,7 @@ local hooks = {
     fullscreen = nil, -- fun(): boolean
     move = nil, -- fun(dir: string): boolean
     focus = nil, -- fun(dir: string): boolean
+    float = nil, -- fun(): boolean
 }
 
 -- Hyprland
@@ -15,7 +16,7 @@ hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- Toggle floating; a window that becomes floating takes half the monitor, centered
 hl.bind(mainMod .. " + V", function()
     local window = hl.get_active_window()
-    if not window then
+    if not window or (hooks.float and hooks.float()) then
         return
     end
     local monitor = not window.floating and window.monitor

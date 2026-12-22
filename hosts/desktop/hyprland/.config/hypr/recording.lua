@@ -6,21 +6,22 @@
 -- recorded with an OBS window capture, so nothing drawn over it ends up in the
 -- video.
 --
--- * Tiled windows stay inside their zone. Windows in the main zone are stacked
---   on top of each other at exactly the zone's size, windows in the strip are
---   stacked top to bottom.
--- * A window that appears on the workspace (opened, dragged, made tiled again)
---   goes to the zone under the cursor. OBS always goes to the strip.
--- * SUPER + F fills the zone instead of the monitor ("fake" fullscreen: the app
---   believes it is fullscreen). Fullscreen requests from apps do the same. In
---   the strip that window gets all of it, without gaps, border or rounding.
+-- * The main zone holds one window, always at exactly the zone's size. It is
+--   the focused one when the mode is switched on.
+-- * All other tiled windows are stacked in the strip, in equal rows. A new
+--   window only goes to the main zone when that is empty, and OBS never does.
+-- * SUPER + SHIFT + left/right moves a window to the other zone. The window in
+--   the main zone makes place for it and goes to the strip.
 -- * SUPER + arrows move focus between the zones and through the strip.
--- * SUPER + SHIFT + left/right moves a window to the other zone.
+-- * SUPER + F fills the strip instead of the monitor ("fake" fullscreen: the app
+--   believes it is fullscreen). Fullscreen requests from apps do the same.
+-- * SUPER + V centers a window that becomes floating in its zone. Popups open
+--   over the strip when they fit there.
 -- * SUPER + ALT + R swaps the sides of the zones.
 -- * Only the workspace that was active when the mode was switched on is split;
 --   every other workspace stays as it is.
--- * Windows in the main zone get no border, rounding, shadow, blur or dim, keep
---   rendering while unfocused, and inhibit idle while focused.
+-- * The window in the main zone gets no border, rounding, shadow, blur or dim,
+--   keeps rendering while unfocused, and inhibits idle while focused.
 -- * No window on the recording workspace turns see-through when unfocused.
 -- * The main zone alternates sides each time the mode is switched on, to spread
 --   OLED wear.
@@ -34,10 +35,9 @@ local keybinds = require("conf.keybinds")
 local mainMod = require("conf.variables").mainMod
 
 local OBS_CLASS = "com.obsproject.Studio"
-local GAP = 6 -- around and between windows in the strip, same as gaps_out
 
 -- Window props per kind of window, "unset" again when it stops being one:
--- main for windows in the main zone, full for a window filling the strip
+-- main for the window in the main zone, full for a window filling the strip
 local PROPS = {}
 PROPS.main = {
     border_size = "0",
@@ -63,7 +63,7 @@ local instance = os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
 local state = {
     workspace = nil, -- id of the recording workspace, nil while off
     side = "left", -- side of the main zone
-    zones = {}, -- window address -> "main" | "strip"
+    main = nil, -- address of the window in the main zone, see mainWindow()
 }
 local rules = {} -- workspace id -> its rule handles, reused across toggles
 local decorated = {} -- address -> the PROPS kind it has
@@ -90,15 +90,12 @@ end
 
 -- Read by quickshell's RecordingService, which only looks at workspace=
 local function save()
-    local lines = {
+    writeFile(runtimeFile, table.concat({
         "workspace=" .. (state.workspace or -1),
         "side=" .. state.side,
+        "main=" .. (state.main or ""),
         "instance=" .. instance,
-    }
-    for address, zone in pairs(state.zones) do
-        lines[#lines + 1] = "zone=" .. address .. " " .. zone
-    end
-    writeFile(runtimeFile, table.concat(lines, "\n") .. "\n")
+    }, "\n") .. "\n")
 end
 
 local function load()
@@ -106,19 +103,10 @@ local function load()
     if not text or not text:find("instance=" .. instance .. "\n", 1, true) then
         return
     end
-    for key, value in text:gmatch("(%w+)=([^\n]*)") do
-        if key == "workspace" then
-            local id = tonumber(value)
-            state.workspace = id and id > 0 and id or nil
-        elseif key == "side" then
-            state.side = value == "right" and "right" or "left"
-        elseif key == "zone" then
-            local address, zone = value:match("^(%S+) (%a+)$")
-            if address then
-                state.zones[address] = zone
-            end
-        end
-    end
+    local id = tonumber(text:match("workspace=(%d+)"))
+    state.workspace = id and id > 0 and id or nil
+    state.side = text:match("side=(%a+)") == "right" and "right" or "left"
+    state.main = text:match("main=(0x%x+)")
 end
 
 -- before the layout is registered, which can run it right away
@@ -131,26 +119,70 @@ local function onRecording(window)
         and window.workspace.id == state.workspace
 end
 
--- Filling its zone: the app is told it is fullscreen, the compositor is not
-local function zoneFull(window)
+local function isTiled(window)
+    return onRecording(window) and not window.floating
+end
+
+-- The window in the main zone, nil when it was closed, moved away or floats
+local function mainWindow()
+    local window = state.main and hl.get_window("address:" .. state.main)
+    return isTiled(window) and window or nil
+end
+
+local function isMain(window)
+    return window.address == state.main and isTiled(window)
+end
+
+local function setMain(address)
+    state.main = address
+    save()
+end
+
+local function stripWindows()
+    local list = {}
+    for _, window in ipairs(hl.get_windows()) do
+        if isTiled(window) and not isMain(window) then
+            list[#list + 1] = window
+        end
+    end
+    return list
+end
+
+-- Tiled windows the layout has placed. One that is not in here is new.
+local known = {}
+local function forgetGone()
+    for address in pairs(known) do
+        if not isTiled(hl.get_window("address:" .. address)) then
+            known[address] = nil
+        end
+    end
+end
+local function knowAll()
+    for _, window in ipairs(hl.get_windows()) do
+        known[window.address] = isTiled(window) or nil
+    end
+end
+
+-- Told it is fullscreen, while the compositor does not treat it as such
+local function fakeFull(window)
     return (window.fullscreen or 0) == 0 and (window.fullscreen_client or 0) == 2
 end
 
+local function setFakeFull(window, on)
+    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = on and 2 or 0, window = window }))
+end
+
 -- The PROPS kind a window should have, nil for none
-local function kindOf(window, zone)
-    if zone == "main" then
+local function kindOf(window)
+    if isMain(window) then
         return "main"
-    elseif zone == "strip" and zoneFull(window) then
+    elseif isTiled(window) and fakeFull(window) then
         return "full"
     end
     return nil
 end
 
-local function setProps(address, kind, on)
-    local window = hl.get_window("address:" .. address)
-    if not window then
-        return
-    end
+local function setProps(window, kind, on)
     for prop, value in pairs(PROPS[kind]) do
         hl.dispatch(hl.dsp.window.set_prop({ prop = prop, value = on and value or "unset", window = window }))
     end
@@ -159,38 +191,27 @@ end
 -- Give every window the props of its kind, take them from the ones that
 -- changed kind or left the workspace
 local function syncProps()
-    for address, zone in pairs(state.zones) do
-        local window = hl.get_window("address:" .. address)
-        local want = window and kindOf(window, zone)
-        if want ~= decorated[address] then
-            if decorated[address] then
-                setProps(address, decorated[address], false)
-            end
-            if want then
-                setProps(address, want, true)
-            end
-            decorated[address] = want
+    local before = decorated
+    decorated = {}
+    for _, window in ipairs(hl.get_windows()) do
+        local had, want = before[window.address], kindOf(window)
+        if had and had ~= want then
+            setProps(window, had, false)
         end
-    end
-    for address, kind in pairs(decorated) do
-        if not state.zones[address] then
-            setProps(address, kind, false)
-            decorated[address] = nil
+        if want and had ~= want then
+            setProps(window, want, true)
         end
+        decorated[window.address] = want
     end
 end
 
 -- Changing window props from inside a layout pass is asking for trouble, so
--- that (and saving) happens right after it
+-- that happens right after it
 local pending = nil
 local function scheduleSync()
-    if pending then
-        return
-    end
-    pending = hl.timer(function()
+    pending = pending or hl.timer(function()
         pending = nil
         syncProps()
-        save()
     end, { timeout = 1, type = "oneshot" })
 end
 
@@ -207,105 +228,56 @@ local function zoneBoxes(monitor)
     return { x = x + w - mainW, y = y, w = mainW, h = h }, { x = x, y = y, w = w - mainW, h = h }
 end
 
--- When the workspace switches layouts (toggling, config reload), Hyprland adds
--- its windows to the layout one at a time, so a window can be missing from a
--- pass and back in the next one. Its zone is kept until the end of the current
--- event loop iteration; a window that comes back later (dragged with the mouse,
--- made tiled again, moved back to the workspace) is new again.
-local parked = {}
-local parkTimer = nil
-local function park(address, zone)
-    parked[address] = zone
-    state.zones[address] = nil
-    parkTimer = parkTimer or hl.timer(function()
-        parkTimer = nil
-        parked = {}
-    end, { timeout = 1, type = "oneshot" })
-end
-
-local function inside(box, pos)
-    return pos ~= nil and pos.x >= box.x and pos.x < box.x + box.w and pos.y >= box.y and pos.y < box.y + box.h
-end
-
 -- Boxes are in absolute layout coordinates and ignore the reserved area, so
 -- nothing moves when the bar shows up (scratchpad) or goes away.
 local function arrange(ctx)
     -- still called while the workspace leaves this layout after switching off
-    if not state.workspace then
-        return
-    end
-    local monitor
-    for _, target in ipairs(ctx.targets) do
-        monitor = monitor or (target.window and target.window.monitor)
-    end
     local workspace = state.workspace and hl.get_workspace(state.workspace)
-    monitor = monitor or (workspace and workspace.monitor) or hl.get_active_monitor()
+    local monitor = workspace and workspace.monitor
     if not monitor then
         return
     end
     local main, strip = zoneBoxes(monitor)
 
-    local groups = { main = {}, strip = {} }
-    local present = {}
-    local changed = false
+    forgetGone()
+    local rows = {}
     for _, target in ipairs(ctx.targets) do
         local window = target.window
-        local zone = "strip"
-        if window then
-            zone = state.zones[window.address] or parked[window.address]
-            if zone then
-                state.zones[window.address] = zone
-                parked[window.address] = nil
-            else
-                -- new here: the zone it is dropped or opened in
-                zone = (window.class ~= OBS_CLASS and inside(main, hl.get_cursor_pos())) and "main" or "strip"
-                state.zones[window.address] = zone
-                changed = true
+        if window and not known[window.address] then
+            known[window.address] = true
+            if not mainWindow() and window.class ~= OBS_CLASS then
+                setMain(window.address)
             end
-            present[window.address] = true
-            changed = changed or kindOf(window, zone) ~= decorated[window.address]
         end
-        table.insert(groups[zone], target)
-    end
-    for address, zone in pairs(state.zones) do
-        if not present[address] then
-            park(address, zone)
-            changed = true
-        end
-    end
-
-    -- main zone: every window exactly the zone, stacked on top of each other
-    for _, target in ipairs(groups.main) do
-        target:place(main)
-    end
-
-    -- strip: top to bottom. When one is zone fullscreen it takes all of it, no
-    -- gaps or border, with the others behind it.
-    local inner = { x = strip.x + GAP, y = strip.y + GAP, w = strip.w - 2 * GAP, h = strip.h - 2 * GAP }
-    local full = false
-    for _, target in ipairs(groups.strip) do
-        full = full or (target.window ~= nil and zoneFull(target.window))
-    end
-    local n = #groups.strip
-    local rowH = math.floor((inner.h - (n - 1) * GAP) / math.max(n, 1))
-    for i, target in ipairs(groups.strip) do
-        if target.window and zoneFull(target.window) then
-            target:place(strip)
-        elseif full then
-            target:place(inner)
+        if window and window.address == state.main then
+            target:place(main)
         else
-            target:place({ x = inner.x, y = inner.y + (i - 1) * (rowH + GAP), w = inner.w, h = rowH })
+            rows[#rows + 1] = target
         end
     end
 
-    if changed then
-        scheduleSync()
+    -- strip: equal rows with the usual gaps. A window filling it takes all of
+    -- it, with the others behind it.
+    local out = hl.get_config("general.gaps_out")
+    local between = hl.get_config("general.gaps_in")
+    between = between.top + between.bottom
+    local x, y = strip.x + out.left, strip.y + out.top
+    local w, h = strip.w - out.left - out.right, strip.h - out.top - out.bottom
+    local rowH = math.floor((h - (#rows - 1) * between) / math.max(#rows, 1))
+    for i, target in ipairs(rows) do
+        if target.window and fakeFull(target.window) then
+            target:place(strip)
+        else
+            target:place({ x = x, y = y + (i - 1) * (rowH + between), w = w, h = rowH })
+        end
     end
+
+    scheduleSync()
 end
 
 hl.layout.register("recording", {
     recalculate = arrange,
-    -- hl.dsp.layout("refresh") after changing a zone by hand
+    -- hl.dsp.layout("refresh") after changing the zones by hand
     layout_msg = function(ctx, msg)
         if msg == "refresh" then
             arrange(ctx)
@@ -315,8 +287,19 @@ hl.layout.register("recording", {
     end,
 })
 
+-- On the recording workspace, and not in a special workspace on top of it
+local function onRecordingWorkspace()
+    local workspace = hl.get_active_workspace()
+    local window = hl.get_active_window()
+    return state.workspace ~= nil and workspace ~= nil and workspace.id == state.workspace
+        and not (window and window.workspace and window.workspace.special)
+end
+
+-- The message goes to the focused workspace, whatever its layout
 local function refresh()
-    hl.dispatch(hl.dsp.layout("refresh"))
+    if onRecordingWorkspace() then
+        hl.dispatch(hl.dsp.layout("refresh"))
+    end
 end
 
 -- Toggle -------------------------------------------------------------------
@@ -364,33 +347,24 @@ local function enable(game)
     writeFile(sideFile, state.side .. "\n")
 
     state.workspace = workspace.id
-    state.zones = {}
-
-    -- the game goes to the main zone, the rest to the strip
-    if game then
-        state.zones[game.address] = "main"
-        if game.floating then
-            hl.dispatch(hl.dsp.window.float({ action = "unset", window = game }))
-        end
+    state.main = game and game.class ~= OBS_CLASS and game.address or nil
+    if state.main and game.floating then
+        hl.dispatch(hl.dsp.window.float({ action = "toggle", window = game }))
     end
     for _, window in ipairs(hl.get_windows()) do
-        local here = window.workspace and window.workspace.id == workspace.id
-        if here and not window.floating then
-            state.zones[window.address] = state.zones[window.address] or "strip"
-        end
         -- a tiled OBS elsewhere comes along
-        if window.class == OBS_CLASS and not window.floating and not here then
+        if window.class == OBS_CLASS and not window.floating and not onRecording(window) then
             hl.dispatch(hl.dsp.window.move({ workspace = workspace.id, window = window }))
-            state.zones[window.address] = "strip"
         end
         -- real fullscreen would cover both zones
-        if (here or window.class == OBS_CLASS) and (window.fullscreen or 0) ~= 0 then
-            hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 2, window = window }))
+        if onRecording(window) and (window.fullscreen or 0) ~= 0 then
+            setFakeFull(window, true)
         end
     end
 
+    known = {}
+    knowAll()
     setRule(workspace.id, true)
-    syncProps()
     save()
     hl.exec_cmd("sh -c 'dunstctl is-paused > \"" .. dunstFile .. "\"; dunstctl set-paused true'")
     notify("Recording mode on, game on the " .. state.side)
@@ -398,18 +372,13 @@ end
 
 local function disable()
     setRule(state.workspace, false)
-    for address, zone in pairs(state.zones) do
-        local window = hl.get_window("address:" .. address)
-        if window then
-            -- what it has, also when decorated was lost in a reload
-            decorated[address] = decorated[address] or kindOf(window, zone)
-            if zoneFull(window) then
-                hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, window = window }))
-            end
+    for _, window in ipairs(hl.get_windows()) do
+        if onRecording(window) and fakeFull(window) then
+            setFakeFull(window, false)
         end
     end
     state.workspace = nil
-    state.zones = {}
+    state.main = nil
     syncProps()
     save()
     -- resume dunst unless it was paused before
@@ -430,102 +399,92 @@ end)
 
 -- Binds and events -----------------------------------------------------------
 
--- SUPER + F: fill the zone
+-- SUPER + F: fill the strip. The window in the main zone already fills it.
 keybinds.hooks.fullscreen = function()
     local window = hl.get_active_window()
     if not onRecording(window) then
         return false
     end
-    local client = zoneFull(window) and 0 or 2
-    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = client, window = window }))
-    if client == 2 then
+    if isTiled(window) and not isMain(window) then
+        setFakeFull(window, not fakeFull(window))
         hl.dispatch(hl.dsp.window.bring_to_top())
+        refresh()
     end
-    refresh()
     return true
 end
 
--- Zone next to zone in direction dir, nil at the edge of the monitor
-local function zoneTowards(zone, dir)
-    if dir ~= "left" and dir ~= "right" then
-        return nil
-    end
-    local towardsMain = dir == state.side
-    if zone == "main" and not towardsMain then
-        return "strip"
-    elseif zone == "strip" and towardsMain then
-        return "main"
-    end
-    return nil
-end
-
-local function zoneWindows(zone)
-    local list = {}
-    for address, z in pairs(state.zones) do
-        local window = z == zone and hl.get_window("address:" .. address)
-        if window then
-            list[#list + 1] = window
-        end
-    end
-    return list
-end
-
--- Zone of a window: its own, or where it is for a floating one; the cursor's
--- without a window
-local function zoneOf(window)
-    if window and state.zones[window.address] then
-        return state.zones[window.address]
-    end
-    local workspace = hl.get_workspace(state.workspace)
-    if not workspace or not workspace.monitor then
-        return nil
-    end
-    local main = zoneBoxes(workspace.monitor)
-    local pos = hl.get_cursor_pos()
-    if window then
-        pos = { x = window.at.x + window.size.x / 2, y = window.at.y + window.size.y / 2 }
-    end
-    return inside(main, pos) and "main" or "strip"
-end
-
--- On the recording workspace, and not in a special workspace on top of it
-local function onRecordingWorkspace()
-    local workspace = hl.get_active_workspace()
+-- SUPER + V: a tiled window becomes floating at half its zone, centered in it
+keybinds.hooks.float = function()
     local window = hl.get_active_window()
-    return state.workspace ~= nil and workspace ~= nil and workspace.id == state.workspace
-        and not (window and window.workspace and window.workspace.special)
+    if not window or not isTiled(window) then
+        return false
+    end
+    local main, strip = zoneBoxes(window.monitor)
+    local box = isMain(window) and main or strip
+    if fakeFull(window) then
+        setFakeFull(window, false)
+    end
+    hl.dispatch(hl.dsp.window.float({ action = "toggle", window = window }))
+    hl.dispatch(hl.dsp.window.resize({ x = math.floor(box.w / 2), y = math.floor(box.h / 2), window = window }))
+    hl.dispatch(hl.dsp.window.move({
+        x = math.floor(box.x + box.w / 4),
+        y = math.floor(box.y + box.h / 4),
+        window = window,
+    }))
+    scheduleSync()
+    return true
+end
+
+-- Whether direction dir goes from the zone the window is in to the other one.
+-- A floating window is in the zone its center is in, no window in the cursor's.
+local function towardsOther(window, dir)
+    if dir ~= "left" and dir ~= "right" then
+        return false
+    end
+    local inMain
+    if window and isTiled(window) then
+        inMain = isMain(window)
+    else
+        local main = zoneBoxes(hl.get_active_monitor())
+        local x = window and window.at.x + window.size.x / 2 or hl.get_cursor_pos().x
+        inMain = x >= main.x and x < main.x + main.w
+    end
+    return (dir == state.side) ~= inMain
 end
 
 -- SUPER + arrows: Hyprland finds no neighbours in a Lua layout, so do it here.
--- Left/right go to the window used last in the other zone, up/down through
--- the strip.
+-- Left/right go to the other zone, to the window used last in the strip,
+-- up/down through the strip.
 keybinds.hooks.focus = function(dir)
     if not onRecordingWorkspace() then
         return false
     end
     local window = hl.get_active_window()
-    local zone = zoneOf(window)
-    local other = zone and zoneTowards(zone, dir)
     local target = nil
-    if other then
-        for _, w in ipairs(zoneWindows(other)) do
-            if not target or w.focus_history_id < target.focus_history_id then
-                target = w
+    if towardsOther(window, dir) then
+        if dir == state.side then
+            target = mainWindow()
+        else
+            for _, w in ipairs(stripWindows()) do
+                if not target or w.focus_history_id < target.focus_history_id then
+                    target = w
+                end
             end
         end
-    elseif zone == "strip" and window and (dir == "up" or dir == "down") then
-        local strip = zoneWindows("strip")
-        table.sort(strip, function(a, b)
-            return a.at.y < b.at.y
-        end)
-        for i, w in ipairs(strip) do
-            if w.address == window.address then
-                target = strip[dir == "up" and i - 1 or i + 1]
+    elseif window and isTiled(window) and not isMain(window) and (dir == "up" or dir == "down") then
+        for _, w in ipairs(stripWindows()) do
+            local step = w.at.y - window.at.y
+            local best = target and target.at.y - window.at.y
+            if dir == "up" and step < 0 and (not best or step > best)
+                or dir == "down" and step > 0 and (not best or step < best) then
+                target = w
             end
         end
     end
     if target then
         hl.dispatch(hl.dsp.focus({ window = target }))
+        -- it can be behind a window that fills the strip
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
     end
     return true
 end
@@ -534,22 +493,17 @@ end
 -- which reorders the strip.
 keybinds.hooks.move = function(dir)
     local window = hl.get_active_window()
-    if not onRecording(window) or window.floating or (dir ~= "left" and dir ~= "right") then
+    if not window or not isTiled(window) then
         return false
     end
-    local zone = state.zones[window.address]
-    local target = zone and zoneTowards(zone, dir)
-    if target then
-        state.zones[window.address] = target
-        refresh()
-        if target == "main" then
-            hl.dispatch(hl.dsp.window.bring_to_top())
-        end
-        -- the cursor comes along
-        hl.dispatch(hl.dsp.focus({ window = window }))
-        scheduleSync()
+    if not towardsOther(window, dir) then
+        return isMain(window) or dir == "left" or dir == "right"
     end
-    return zone ~= nil
+    setMain(not isMain(window) and window.address or nil)
+    refresh()
+    -- the cursor comes along
+    hl.dispatch(hl.dsp.focus({ window = window }))
+    return true
 end
 
 -- SUPER + ALT + R: swap the sides of the zones
@@ -564,22 +518,45 @@ hl.bind(mainMod .. " + ALT + R", function()
     notify("Recording mode: game on the " .. state.side)
 end)
 
--- Fullscreen requests from apps (a game's own toggle, F11, ...) fill the zone
+-- Fullscreen requests from apps (a game's own toggle, F11, ...) stay in the zone
 hl.on("window.fullscreen", function(window)
     if not onRecording(window) or (window.fullscreen or 0) == 0 then
         return
     end
-    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 2, window = window }))
+    setFakeFull(window, true)
     hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+end)
+
+-- Popups open over the strip, or in the middle of the main zone when they are
+-- too wide for it. X11 windows (games, their menus) place themselves.
+hl.on("window.open", function(window)
+    if not onRecording(window) or not window.floating or window.xwayland then
+        return
+    end
+    local main, strip = zoneBoxes(window.monitor)
+    local box = window.size.x <= strip.w and strip or main
+    hl.dispatch(hl.dsp.window.move({
+        x = math.floor(box.x + (box.w - window.size.x) / 2),
+        y = window.at.y,
+        window = window,
+    }))
 end)
 
 -- Back to where we were after a config reload (state loaded at the top)
 if state.workspace then
+    knowAll()
     setRule(state.workspace, true)
-    for address, zone in pairs(state.zones) do
-        decorated[address] = zone == "main" and "main" or nil
-    end
 end
+-- windows kept their props, but which ones had them is not known anymore
+hl.on("config.reloaded", function()
+    for _, window in ipairs(hl.get_windows()) do
+        if isTiled(window) then
+            setProps(window, "main", false)
+        end
+    end
+    decorated = {}
+    syncProps()
+end)
 save()
 
 -- hyprctl repl 'require("recording").toggle()', optionally with the game

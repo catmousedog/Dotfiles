@@ -283,6 +283,7 @@ PanelWindow {
 
         implicitWidth: labelText.implicitWidth + 30
         implicitHeight: labelText.implicitHeight + 14
+        radius: implicitHeight / 2
 
         x: win.hasSelection ? Math.max(gap, Math.min(win.width - width - gap, win.sx + (win.sw - width) / 2)) : (win.width - width) / 2
         y: {

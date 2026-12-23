@@ -8,52 +8,47 @@ import Quickshell.Widgets
 import qs.services
 import qs.components.generic
 
-Barbox {
+RowLayout {
     id: root
 
-    implicitHeight: parent.height
-    implicitWidth: row.implicitWidth + implicitHeight
+    property int iconSize: 20
+
+    spacing: ConfigService.get("left.tray.spacing")
     visible: TrayService.items.length > 0
 
-    RowLayout {
-        id: row
-        anchors.centerIn: parent
-        spacing: ConfigService.get("left.tray.spacing")
+    Repeater {
+        model: TrayService.items
 
-        Repeater {
-            model: TrayService.items
+        delegate: IconImage {
+            id: trayItem
 
-            delegate: IconImage {
-                id: trayItem
+            required property var modelData
 
-                required property var modelData
+            implicitSize: root.iconSize
+            source: modelData.icon
 
-                implicitSize: Math.round(root.implicitHeight * 0.6)
-                source: modelData.icon
-
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton || !trayItem.modelData.hasMenu)
-                            trayItem.modelData.activate();
-                        else
-                            popup.toggle();
-                    }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton || !trayItem.modelData.hasMenu)
+                        trayItem.modelData.activate();
+                    else
+                        popup.toggle();
                 }
+            }
 
-                Popup {
-                    id: popup
-                    anchorItem: trayItem
-                    growRight: true
-                    title: trayItem.modelData.title
+            Popup {
+                id: popup
+                anchorItem: trayItem
+                growRight: true
+                title: trayItem.modelData.title
 
-                    TrayMenu {
-                        // only while open, so the app fills it in fresh
-                        menu: popup.visible ? trayItem.modelData.menu : null
-                        onTriggered: popup.close()
-                    }
+                TrayMenu {
+                    // only while open, so the app fills it in fresh
+                    menu: popup.visible ? trayItem.modelData.menu : null
+                    onTriggered: popup.close()
                 }
             }
         }

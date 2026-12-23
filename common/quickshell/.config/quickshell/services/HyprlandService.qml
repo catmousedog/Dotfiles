@@ -14,6 +14,7 @@ Singleton {
     property int gapsOut: 0
     property int gapsIn: 0
     property int borderSize: 0
+    property int rounding: 0
 
     Component.onCompleted: refresh()
 
@@ -33,7 +34,7 @@ Singleton {
     // one hyprctl call for all options: --batch prints the JSON replies one after another
     Process {
         id: optionsProc
-        command: ["hyprctl", "-j", "--batch", "getoption general:gaps_out; getoption general:gaps_in; getoption general:border_size"]
+        command: ["hyprctl", "-j", "--batch", "getoption general:gaps_out; getoption general:gaps_in; getoption general:border_size; getoption decoration:rounding"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -46,6 +47,8 @@ Singleton {
                             root.gapsIn = value;
                         else if (reply.option === "general:border_size")
                             root.borderSize = value;
+                        else if (reply.option === "decoration:rounding")
+                            root.rounding = value;
                     }
                 } catch (e) {
                     console.error("[HyprlandService] Failed to parse hyprctl options:", e, text);

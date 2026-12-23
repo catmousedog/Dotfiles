@@ -7,13 +7,12 @@ import qs.config
 import qs.services
 import qs.components.generic
 
-Barbox {
+RowLayout {
     id: root
 
     readonly property int warn: ConfigService.get("left.temperature.warn")
 
-    implicitHeight: parent.height
-    implicitWidth: row.implicitWidth + implicitHeight
+    spacing: ConfigService.get("common.bar.spacing")
     visible: TemperatureService.cpu >= 0 || TemperatureService.gpu >= 0
 
     component Temperature: RowLayout {
@@ -36,19 +35,13 @@ Barbox {
         }
     }
 
-    RowLayout {
-        id: row
-        anchors.centerIn: parent
-        spacing: ConfigService.get("common.bar.spacing")
+    Temperature {
+        label: "CPU"
+        value: TemperatureService.cpu
+    }
 
-        Temperature {
-            label: "CPU"
-            value: TemperatureService.cpu
-        }
-
-        Temperature {
-            label: "GPU"
-            value: TemperatureService.gpu
-        }
+    Temperature {
+        label: "GPU"
+        value: TemperatureService.gpu
     }
 }

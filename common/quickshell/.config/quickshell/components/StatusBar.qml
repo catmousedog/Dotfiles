@@ -1,4 +1,4 @@
-// Bar.qml
+// StatusBar.qml
 
 import Quickshell
 import Quickshell.Io
@@ -35,10 +35,9 @@ PanelWindow {
 
     anchors.top: true
 
-    margins.top: HyprlandService.gapsOut
+    // flush with the top, the sides line up with the windows
     margins.right: HyprlandService.gapsOut
     margins.left: HyprlandService.gapsOut
-    // margins.bottom: HyprlandService.gapsIn
     color: "transparent"
 
     // above fullscreen windows while the overview is open (on every screen),

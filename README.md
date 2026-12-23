@@ -102,6 +102,7 @@ first start on a machine opens the browser once to log in.
 | item       | scroll            | left click             | right click     |
 | ---------- | ----------------- | ---------------------- | --------------- |
 | workspace  | move in the grid (shift: sideways) |       |                 |
+| tray       |                   | the app's menu         | the app's own click action |
 | volume     | volume            | pick output device     | mute            |
 | bluetooth  |                   | connect paired devices | power on / off  |
 | display    |                   | per screen: extend / mirror / off | mirror <-> extend |

@@ -1,8 +1,5 @@
 {
 	"common": {
-		"bar": {
-			"size": 2.0
-		},
 		"font": {
 			"size": 12
 		}

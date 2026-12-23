@@ -7,10 +7,9 @@ import qs.config
 import qs.services
 import qs.components.generic
 
-Barbox {
-
-    implicitHeight: parent.height
-    implicitWidth: parent.height * 1.1
+Item {
+    // the arrows differ in width: a fixed one keeps the bar still
+    implicitWidth: label.font.pointSize * 1.6
 
     // a MouseArea, because WheelHandler only takes one orientation
     MouseArea {
@@ -31,6 +30,7 @@ Barbox {
     }
 
     Bartext {
+        id: label
         anchors.centerIn: parent
         text: getIcon()
         font.weight: 1000

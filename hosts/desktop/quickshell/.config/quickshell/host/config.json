@@ -1,9 +1,4 @@
 {
-	"common": {
-		"bar": {
-			"size": 1.8
-		}
-	},
 	"right": {
 		"audio": {
 			"hidden": [

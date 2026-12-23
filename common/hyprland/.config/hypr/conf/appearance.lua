@@ -11,13 +11,13 @@ end
 local accent = "rgba(" .. theme.accent .. "ee)"
 local accent2 = "rgba(" .. theme.accent2 .. "ee)"
 local inactive = "rgba(" .. theme.purple .. "aa)"
-local inactiveOpacity = 0.75
+local inactiveOpacity = 1.0
 
 hl.config({
     general = {
-        gaps_in = 4,
-        gaps_out = 6,
-        border_size = 3,
+        gaps_in = 2,
+        gaps_out = 4,
+        border_size = 2,
         col = {
             active_border = { colors = { accent, accent2 }, angle = 0 },
             inactive_border = inactive,
@@ -29,8 +29,7 @@ hl.config({
         layout = "dwindle",
     },
     decoration = {
-        rounding = 20,
-        rounding_power = 2,
+        rounding = 4,
         active_opacity = 1.0,
         inactive_opacity = inactiveOpacity,
         shadow = {

@@ -18,7 +18,7 @@ Barbox {
 
         anchors.centerIn: parent
         layoutDirection: Qt.RightToLeft
-        spacing: ConfigService.get("right.spacing")
+        spacing: ConfigService.get("common.bar.spacing")
 
         BatteryIndicator {}
 

@@ -21,8 +21,6 @@ Loader {
         text: getText()
         color: getColor()
 
-        iconSize: ConfigService.get("right.battery.iconSize")
-        iconYOffset: ConfigService.get("right.battery.iconYOffset")
         spacing: ConfigService.get("right.battery.spacing")
 
         readonly property var dischargingIcons: ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]

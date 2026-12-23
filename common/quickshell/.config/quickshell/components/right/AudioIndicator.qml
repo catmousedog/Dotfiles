@@ -14,7 +14,6 @@ IconText {
     icon: getIcon()
     text: getText()
 
-    iconSize: ConfigService.get("right.audio.iconSize")
     iconYOffset: ConfigService.get("right.audio.iconYOffset")
     spacing: ConfigService.get("right.audio.spacing")
 

@@ -1,7 +1,8 @@
 {
 	"common": {
 		"bar": {
-			"size": 2.2
+			"size": 2.2,
+			"spacing": 12
 		},
 		"theme": {
 			"background": "bg",
@@ -44,7 +45,6 @@
 	},
 	"left": {
 		"tray": {
-			"iconSize": 20,
 			"spacing": 8
 		},
 		"temperature": {
@@ -62,10 +62,7 @@
 	"right": {
 		"widthFactor": 0.05,
 		"margin": 0,
-		"spacing": 12,
 		"battery": {
-			"iconSize": 13.5,
-			"iconYOffset": -1,
 			"spacing": 3
 		},
 		"audio": {
@@ -74,7 +71,6 @@
 			"hidden": [],
 			"profiles": false,
 			"profilePattern": "hdmi|^output:analog-stereo\\+input:analog-stereo$",
-			"iconSize": 13.5,
 			"iconYOffset": -2,
 			"spacing": 4
 		},
@@ -82,8 +78,6 @@
 			"temperature": 4000
 		},
 		"bluetooth": {
-			"iconSize": 13.5,
-			"iconYOffset": -1,
 			"spacing": 4
 		}
 	}

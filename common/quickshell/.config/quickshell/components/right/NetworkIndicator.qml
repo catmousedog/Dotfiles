@@ -20,7 +20,6 @@ IconText {
             return icons[1 + Math.min(4, Math.floor(NetworkService.signal * 5))];
         return icons[6];
     }
-    iconYOffset: -1
     color: NetworkService.connected ? null : Theme.red
 
     MouseArea {

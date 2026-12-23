@@ -11,16 +11,9 @@
 		"widthFactor": 0.2
 	},
 	"right": {
-		"battery": {
-			"iconSize": 12
-		},
 		"audio": {
 			"profiles": true,
-			"iconSize": 12,
 			"iconYOffset": -1
-		},
-		"bluetooth": {
-			"iconSize": 12
 		}
 	}
 }

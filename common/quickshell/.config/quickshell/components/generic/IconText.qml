@@ -15,9 +15,9 @@ Item {
 
     // Icon
     property string icon: ""
-    property real iconSize: -1
     property real iconXOffset: 0
-    property real iconYOffset: 0
+    // most glyphs sit a pixel low on the baseline
+    property real iconYOffset: -1
     // every icon this item can show: the widest one sets the width, so the bar
     // doesn't move when the icon changes (the icon font is not monospace)
     property var icons: []
@@ -50,13 +50,6 @@ Item {
             target: iconText
             property: "color"
             value: root.color
-        }
-
-        Binding {
-            when: root.iconSize >= 0
-            target: iconText
-            property: "font.pointSize"
-            value: root.iconSize
         }
     }
 

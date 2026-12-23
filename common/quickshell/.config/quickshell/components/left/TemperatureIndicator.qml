@@ -39,7 +39,7 @@ Barbox {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: ConfigService.get("right.spacing")
+        spacing: ConfigService.get("common.bar.spacing")
 
         Temperature {
             label: "CPU"

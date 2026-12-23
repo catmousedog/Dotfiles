@@ -21,6 +21,8 @@ PopupWindow {
     property int padding: 10
     property int minWidth: 220
     property bool interactive: true
+    // for items on the left of the bar
+    property bool growRight: false
     default property alias content: column.data
 
     // distance from the top of anchorItem to just below the bar, set on open
@@ -30,12 +32,12 @@ PopupWindow {
     grabFocus: interactive
 
     // the popup's top right corner sits below the item's right edge and grows to the
-    // left, so it never lines up with the bar's own edges
+    // left, so it never lines up with the bar's own edges; mirrored with growRight
     anchor.item: anchorItem
     anchor.rect.width: anchorItem.width
     anchor.rect.height: dropHeight
-    anchor.edges: Edges.Bottom | Edges.Right
-    anchor.gravity: Edges.Bottom | Edges.Left
+    anchor.edges: Edges.Bottom | (growRight ? Edges.Left : Edges.Right)
+    anchor.gravity: Edges.Bottom | (growRight ? Edges.Right : Edges.Left)
 
     implicitWidth: box.implicitWidth
     implicitHeight: box.implicitHeight
